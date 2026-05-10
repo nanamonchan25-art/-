@@ -1,0 +1,643 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>シフト管理</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@300;400;500;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0f0f13;
+    --surface: #1a1a22;
+    --card: #22222e;
+    --border: #2e2e3e;
+    --sb: #00c47a;
+    --be: #ff4d6a;
+    --pv: #f06292;
+    --green: #3dffa0;
+    --text: #e8e8f0;
+    --muted: #6b6b88;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Noto Sans JP', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    padding: 20px 14px 60px;
+  }
+  .header {
+    display: flex; justify-content: space-between; align-items: center;
+    margin-bottom: 20px; flex-wrap: wrap; gap: 10px;
+  }
+  .title { font-size: 18px; font-weight: 700; color: var(--text); }
+  .title .sb { color: var(--sb); }
+  .title .be { color: var(--be); }
+  .month-nav { display: flex; align-items: center; gap: 10px; }
+  .month-label { font-family: 'DM Mono', monospace; font-size: 15px; font-weight: 500; color: var(--text); min-width: 110px; text-align: center; }
+  .nav-btn {
+    background: var(--card); border: 1px solid var(--border); color: var(--text);
+    width: 32px; height: 32px; border-radius: 8px; cursor: pointer;
+    font-size: 16px; display: flex; align-items: center; justify-content: center; transition: all 0.15s;
+  }
+  .nav-btn:hover { background: var(--sb); border-color: var(--sb); }
+
+  .summary-wrap { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
+  .summary-card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 12px 14px; }
+  .summary-card.sb { border-top: 2px solid var(--sb); }
+  .summary-card.be { border-top: 2px solid var(--be); }
+  .sum-title { font-size: 11px; font-weight: 700; margin-bottom: 8px; display: flex; align-items: center; gap: 5px; color: var(--muted); }
+  .sdot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; flex-shrink: 0; }
+  .sdot.sb { background: var(--sb); }
+  .sdot.be { background: var(--be); }
+  .sum-row { display: flex; justify-content: space-between; margin-bottom: 4px; font-size: 11px; color: var(--muted); }
+  .sum-row .val { font-family: 'DM Mono', monospace; font-size: 12px; color: var(--text); font-weight: 500; }
+  .sum-total { border-top: 1px solid var(--border); margin-top: 6px; padding-top: 6px; display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); }
+  .sum-total .val { font-family: 'DM Mono', monospace; font-size: 14px; font-weight: 700; color: var(--green); }
+
+  .total-bar {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+    padding: 12px 18px; margin-bottom: 16px; display: flex; justify-content: space-between; align-items: center;
+  }
+  .total-left .total-label { font-size: 12px; color: var(--muted); margin-bottom: 2px; }
+  .total-left .total-value { font-family: 'DM Mono', monospace; font-size: 22px; font-weight: 700; color: var(--green); }
+  .total-right { text-align: right; }
+  .goal-label { font-size: 10px; color: var(--muted); margin-bottom: 4px; }
+  .goal-bar-wrap { width: 100px; height: 4px; background: var(--border); border-radius: 2px; margin-left: auto; }
+  .goal-bar-fill { height: 4px; border-radius: 2px; transition: width 0.4s ease; }
+  .goal-text { font-size: 10px; color: var(--muted); margin-top: 3px; }
+
+  .legend { display: flex; gap: 14px; margin-bottom: 12px; align-items: center; }
+  .legend-item { display: flex; align-items: center; gap: 5px; font-size: 11px; color: var(--muted); }
+  .ldot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
+  .ldot.sb { background: var(--sb); }
+  .ldot.be { background: var(--be); }
+  .ldot.pv { background: var(--pv); }
+
+  .calendar-wrap { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; overflow: hidden; }
+  .day-headers { display: grid; grid-template-columns: repeat(7, 1fr); background: var(--card); border-bottom: 1px solid var(--border); }
+  .day-header { text-align: center; padding: 10px 0; font-size: 11px; font-weight: 600; color: var(--muted); }
+  .day-header.sun { color: #ff6a8e; }
+  .day-header.sat { color: #6a9eff; }
+
+  .days-grid { display: grid; grid-template-columns: repeat(7, 1fr); }
+  .day-cell {
+    border-right: 1px solid var(--border); border-bottom: 1px solid var(--border);
+    padding: 8px 4px 6px; cursor: pointer;
+    display: flex; flex-direction: column; align-items: center; gap: 5px;
+    min-height: 72px; transition: background 0.12s;
+  }
+  .day-cell:nth-child(7n) { border-right: none; }
+  .day-cell:hover:not(.empty) { background: rgba(255,255,255,0.04); }
+  .day-cell.empty { cursor: default; }
+
+  .day-num-wrap {
+    width: 28px; height: 28px; display: flex; align-items: center; justify-content: center;
+    border-radius: 50%; font-family: 'DM Mono', monospace; font-size: 13px; font-weight: 500; color: var(--muted); flex-shrink: 0;
+  }
+  .day-cell.sun .day-num-wrap { color: #ff6a8e; }
+  .day-cell.sat .day-num-wrap { color: #6a9eff; }
+  .day-cell.today .day-num-wrap { background: var(--sb); color: white; font-weight: 700; }
+
+  .dots-row { display: flex; gap: 3px; flex-wrap: wrap; justify-content: center; }
+  .event-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+  .event-dot.sb { background: var(--sb); }
+  .event-dot.be { background: var(--be); }
+  .event-dot.pv { background: var(--pv); }
+
+  /* Detail sheet */
+  .detail-overlay {
+    display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.6);
+    z-index: 50; align-items: flex-end; justify-content: center;
+  }
+  .detail-overlay.open { display: flex; }
+  .detail-sheet {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 22px 22px 0 0; padding: 18px 20px 32px;
+    width: 100%; max-width: 480px; animation: slideUp 0.2s ease;
+  }
+  @keyframes slideUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
+  .sheet-handle { width: 34px; height: 4px; background: var(--border); border-radius: 2px; margin: 0 auto 14px; }
+  .sheet-date { font-size: 14px; font-weight: 700; color: var(--text); margin-bottom: 16px; }
+  .event-list { display: flex; flex-direction: column; gap: 10px; margin-bottom: 18px; }
+  .event-item { display: flex; align-items: center; gap: 12px; background: var(--card); border-radius: 12px; padding: 12px 14px; }
+  .event-icon { width: 36px; height: 36px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 16px; flex-shrink: 0; }
+  .event-icon.sb { background: rgba(0,196,122,0.15); }
+  .event-icon.be { background: rgba(255,77,106,0.15); }
+  .event-icon.pv { background: rgba(240,98,146,0.15); }
+  .event-info { flex: 1; }
+  .event-name { font-size: 13px; font-weight: 600; color: var(--text); margin-bottom: 2px; }
+  .event-time { font-family: 'DM Mono', monospace; font-size: 11px; color: var(--muted); }
+  .event-detail { font-size: 11px; color: var(--green); margin-top: 2px; }
+  .sheet-actions { display: flex; gap: 8px; }
+  .sheet-btn { flex: 1; padding: 11px; border-radius: 10px; border: none; font-family: 'Noto Sans JP', sans-serif; font-size: 13px; font-weight: 600; cursor: pointer; transition: opacity 0.15s; }
+  .sheet-btn:hover { opacity: 0.8; }
+  .sheet-btn-add { background: var(--card); color: var(--text); border: 1px solid var(--border); }
+  .sheet-btn-close { background: var(--card); color: var(--muted); border: 1px solid var(--border); }
+
+  /* Edit modal */
+  .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.75); z-index: 100; align-items: flex-end; justify-content: center; }
+  .modal-overlay.open { display: flex; }
+  .modal { background: var(--surface); border: 1px solid var(--border); border-radius: 22px 22px 0 0; padding: 20px 20px 36px; width: 100%; max-width: 480px; animation: slideUp 0.22s ease; }
+  .modal-handle { width: 34px; height: 4px; background: var(--border); border-radius: 2px; margin: 0 auto 14px; }
+  .modal-title { font-size: 14px; font-weight: 700; margin-bottom: 14px; }
+  .job-tabs { display: grid; grid-template-columns: 1fr 1fr 1fr; background: var(--card); border-radius: 10px; padding: 3px; margin-bottom: 14px; gap: 3px; }
+  .job-tab { padding: 8px 4px; border-radius: 8px; text-align: center; cursor: pointer; font-size: 11px; font-weight: 600; color: var(--muted); transition: all 0.15s; }
+  .job-tab.active.sb { background: var(--sb); color: #001a0d; }
+  .job-tab.active.be { background: var(--be); color: white; }
+  .job-tab.active.pv { background: var(--pv); color: white; }
+  .form-group { margin-bottom: 12px; }
+  .form-label { font-size: 11px; color: var(--muted); margin-bottom: 5px; display: block; }
+  .form-input { width: 100%; background: var(--card); border: 1px solid var(--border); border-radius: 10px; color: var(--text); font-family: 'Noto Sans JP', sans-serif; font-size: 14px; padding: 10px 12px; outline: none; transition: border-color 0.15s; }
+  .form-input:focus { border-color: var(--sb); }
+  .time-row { display: grid; grid-template-columns: 1fr auto 1fr; gap: 8px; align-items: center; }
+  .time-sep { color: var(--muted); text-align: center; font-size: 14px; }
+  .auto-info { background: var(--card); border-radius: 8px; padding: 8px 12px; font-size: 11px; color: var(--muted); margin-bottom: 12px; display: flex; justify-content: space-between; }
+  .auto-info .val { font-family: 'DM Mono', monospace; font-weight: 600; color: var(--green); }
+  .modal-actions { display: flex; gap: 8px; }
+  .btn { flex: 1; padding: 12px; border-radius: 10px; border: none; font-family: 'Noto Sans JP', sans-serif; font-size: 14px; font-weight: 600; cursor: pointer; transition: opacity 0.15s; }
+  .btn:hover { opacity: 0.85; }
+  .btn-sb { background: var(--sb); color: #001a0d; }
+  .btn-be { background: var(--be); color: white; }
+  .btn-pv { background: var(--pv); color: white; }
+  .btn-del { background: rgba(255,106,142,0.12); color: #ff6a8e; border: 1px solid rgba(255,106,142,0.25); }
+  .btn-cancel { background: var(--card); color: var(--muted); border: 1px solid var(--border); }
+  .hidden { display: none !important; }
+  .memo-box { background: var(--card); border-radius: 12px; padding: 12px 14px; margin-bottom: 10px; }
+  .memo-label { font-size: 11px; color: var(--muted); margin-bottom: 6px; display: flex; align-items: center; gap: 4px; }
+  .memo-text { font-size: 13px; color: var(--text); line-height: 1.6; white-space: pre-wrap; }
+  .memo-text.empty { color: var(--muted); font-size: 12px; }
+  .memo-textarea { width: 100%; background: var(--card); border: 1px solid var(--border); border-radius: 10px; color: var(--text); font-family: 'Noto Sans JP', sans-serif; font-size: 13px; padding: 10px 12px; outline: none; resize: none; height: 80px; line-height: 1.6; transition: border-color 0.15s; }
+  .memo-textarea:focus { border-color: var(--pv); }
+  .memo-save-btn { width: 100%; padding: 10px; border-radius: 10px; border: none; background: var(--pv); color: white; font-family: 'Noto Sans JP', sans-serif; font-size: 13px; font-weight: 600; cursor: pointer; margin-top: 8px; transition: opacity 0.15s; }
+  .memo-save-btn:hover { opacity: 0.85; }
+  .has-memo::after { content: '✏️'; font-size: 8px; position: absolute; bottom: 4px; right: 3px; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="title"><span class="sb">SB</span> &amp; <span class="be">BE</span> シフト管理</div>
+  <div class="month-nav">
+    <button class="nav-btn" onclick="changeMonth(-1)">‹</button>
+    <div class="month-label" id="monthLabel"></div>
+    <button class="nav-btn" onclick="changeMonth(1)">›</button>
+  </div>
+</div>
+
+<div class="summary-wrap">
+  <div class="summary-card sb" id="sbSummary"></div>
+  <div class="summary-card be" id="beSummary"></div>
+</div>
+
+<div class="total-bar">
+  <div class="total-left">
+    <div class="total-label">今月の合計</div>
+    <div class="total-value" id="totalValue">¥ 0</div>
+  </div>
+  <div class="total-right" id="goalSection"></div>
+</div>
+
+<div class="legend">
+  <div class="legend-item"><div class="ldot sb"></div>スタバ</div>
+  <div class="legend-item"><div class="ldot be"></div>ビッグエコー</div>
+  <div class="legend-item"><div class="ldot pv"></div>プライベート</div>
+</div>
+
+<div class="calendar-wrap">
+  <div class="day-headers">
+    <div class="day-header sun">日</div>
+    <div class="day-header">月</div>
+    <div class="day-header">火</div>
+    <div class="day-header">水</div>
+    <div class="day-header">木</div>
+    <div class="day-header">金</div>
+    <div class="day-header sat">土</div>
+  </div>
+  <div class="days-grid" id="daysGrid"></div>
+</div>
+
+<!-- Detail sheet -->
+<div class="detail-overlay" id="detailOverlay">
+  <div class="detail-sheet">
+    <div class="sheet-handle"></div>
+    <div class="sheet-date" id="sheetDate"></div>
+    <div class="event-list" id="eventList"></div>
+    <!-- Memo section -->
+    <div id="memoViewBox" class="memo-box" style="display:none">
+      <div class="memo-label">✏️ メモ</div>
+      <div class="memo-text" id="memoViewText"></div>
+    </div>
+    <div id="memoEditBox" style="margin-bottom:10px;display:none">
+      <textarea class="memo-textarea" id="memoTextarea" placeholder="今日の気づき、振り返りなど…"></textarea>
+      <button class="memo-save-btn" onclick="saveMemo()">メモを保存</button>
+    </div>
+    <div class="sheet-actions">
+      <button class="sheet-btn sheet-btn-add" onclick="openEditModal()">＋ 予定を追加</button>
+      <button class="sheet-btn sheet-btn-add" id="memoToggleBtn" onclick="toggleMemo()">✏️ メモ</button>
+      <button class="sheet-btn sheet-btn-close" onclick="closeDetail()">閉じる</button>
+    </div>
+  </div>
+</div>
+
+<!-- Edit modal -->
+<div class="modal-overlay" id="editModal">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <div class="modal-title">予定を追加・編集</div>
+    <div class="job-tabs">
+      <div class="job-tab sb active" id="tabSb" onclick="selectJob('sb')">☕ スタバ</div>
+      <div class="job-tab be" id="tabBe" onclick="selectJob('be')">🎤 BE</div>
+      <div class="job-tab pv" id="tabPv" onclick="selectJob('pv')">🌸 プライベート</div>
+    </div>
+    <div id="shiftSection">
+      <div class="form-group">
+        <label class="form-label">勤務時間</label>
+        <div class="time-row">
+          <input type="time" class="form-input" id="startTime" value="09:00" oninput="updatePreview()">
+          <div class="time-sep">〜</div>
+          <input type="time" class="form-input" id="endTime" value="17:00" oninput="updatePreview()">
+        </div>
+      </div>
+      <div class="auto-info">
+        <span>🕐 休憩（自動）<strong id="breakDisplay" style="color:var(--text);margin-left:6px">—</strong></span>
+        <span>実働 <span class="val" id="hoursVal">—</span></span>
+      </div>
+    </div>
+    <div id="pvSection" class="hidden">
+      <div class="form-group">
+        <label class="form-label">タイトル</label>
+        <input type="text" class="form-input" id="pvTitle" placeholder="例：友達とランチ、病院…">
+      </div>
+      <div class="form-group">
+        <label class="form-label">時間（任意）</label>
+        <div class="time-row">
+          <input type="time" class="form-input" id="pvStart" value="12:00">
+          <div class="time-sep">〜</div>
+          <input type="time" class="form-input" id="pvEnd" value="14:00">
+        </div>
+      </div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-cancel" onclick="closeEditModal()">キャンセル</button>
+      <button class="btn btn-del hidden" id="deleteBtn" onclick="deleteShift()">削除</button>
+      <button class="btn btn-sb" id="saveBtn" onclick="saveShift()">保存</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const GOALS = {
+  '2026-04': null,
+  '2026-05': 130000,
+  '2026-06': 140000,
+};
+
+const JOBS = {
+  sb: { name: 'スターバックス', rate: 1220, transport: 356, icon: '☕' },
+  be: { name: 'ビッグエコー',   rate: 1200, transport: 1914, icon: '🎤' }
+};
+
+const shifts = {
+  '2026-04-01': { sb: { start: '15:00', end: '19:00' } },
+  '2026-04-04': { be: { start: '13:30', end: '19:00' } },
+  '2026-04-05': { be: { start: '14:00', end: '19:00' } },
+  '2026-04-07': { sb: { start: '15:00', end: '20:00' } },
+  '2026-04-08': { sb: { start: '12:00', end: '17:00' } },
+  '2026-04-10': { sb: { start: '14:00', end: '19:00' } },
+  '2026-04-11': { be: { start: '18:00', end: '22:30' } },
+  '2026-04-14': { sb: { start: '12:00', end: '16:00' } },
+  '2026-04-15': { sb: { start: '12:00', end: '16:30' }, pv: [{ title: '彼女', start: '17:30', end: '19:30' }] },
+  '2026-04-18': { sb: { start: '15:00', end: '19:00' } },
+  '2026-04-19': { be: { start: '18:00', end: '22:30' } },
+  '2026-04-20': { be: { start: '18:00', end: '22:00' } },
+  '2026-04-22': { sb: { start: '15:00', end: '19:00' } },
+  '2026-04-24': { sb: { start: '10:00', end: '14:00' } },
+  '2026-04-26': { be: { start: '13:00', end: '18:00' } },
+  '2026-04-28': { pv: [{ title: 'ねねちゃんとデート🌸', start: '20:00', end: '23:59' }] },
+  '2026-04-29': { pv: [{ title: 'ねねちゃんとデート🌸', start: '00:00', end: '12:00' }] },
+  '2026-04-30': { sb: { start: '14:00', end: '18:00' } },
+  '2026-05-01': { sb: { start: '10:00', end: '14:00' } },
+  '2026-05-02': { sb: { start: '12:00', end: '17:00' } },
+  '2026-05-04': { sb: { start: '14:00', end: '18:00' } },
+  '2026-05-05': { sb: { start: '14:00', end: '18:00' } },
+  '2026-05-06': { be: { start: '13:00', end: '20:00' } },
+  '2026-05-08': { sb: { start: '14:00', end: '19:00' } },
+  '2026-05-09': { be: { start: '12:30', end: '18:00' } },
+  '2026-05-10': { be: { start: '13:00', end: '20:00' } },
+  '2026-05-12': { sb: { start: '15:00', end: '20:30' } },
+  '2026-05-13': { sb: { start: '11:00', end: '15:00' } },
+  '2026-05-15': { be: { start: '13:00', end: '18:30' } },
+  '2026-05-16': { sb: { start: '13:00', end: '18:00' } },
+};
+
+let currentYear = 2026;
+let currentMonth = 3;
+let selectedDate = null;
+let selectedJob = 'sb';
+let memoEditing = false;
+const memos = {};
+const DOW    = ['日','月','火','水','木','金','土'];
+const MONTHS = ['1月','2月','3月','4月','5月','6月','7月','8月','9月','10月','11月','12月'];
+
+function getBreak(job, totalMin) {
+  if (job === 'sb') {
+    if (totalMin < 360) return 15;
+    if (totalMin < 480) return 45;
+    return 60;
+  } else {
+    if (totalMin < 360) return 0;
+    if (totalMin < 480) return 45;
+    return 60;
+  }
+}
+
+function calcHours(job, start, end) {
+  const [sh, sm] = start.split(':').map(Number);
+  const [eh, em] = end.split(':').map(Number);
+  let totalMin = (eh * 60 + em) - (sh * 60 + sm);
+  if (totalMin <= 0) totalMin += 1440;
+  const brk = getBreak(job, totalMin);
+  return { work: Math.max(0, (totalMin - brk) / 60), brk };
+}
+
+function changeMonth(d) {
+  currentMonth += d;
+  if (currentMonth > 11) { currentMonth = 0; currentYear++; }
+  if (currentMonth < 0)  { currentMonth = 11; currentYear--; }
+  render();
+}
+
+function render() {
+  document.getElementById('monthLabel').textContent = `${currentYear}年 ${MONTHS[currentMonth]}`;
+  renderCalendar();
+  renderSummary();
+}
+
+function renderCalendar() {
+  const grid = document.getElementById('daysGrid');
+  grid.innerHTML = '';
+  const first = new Date(currentYear, currentMonth, 1).getDay();
+  const daysInMonth = new Date(currentYear, currentMonth + 1, 0).getDate();
+  const today = new Date();
+
+  for (let i = 0; i < first; i++) {
+    const e = document.createElement('div');
+    e.className = 'day-cell empty';
+    grid.appendChild(e);
+  }
+
+  for (let d = 1; d <= daysInMonth; d++) {
+    const key = `${currentYear}-${String(currentMonth+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+    const dow = (first + d - 1) % 7;
+    const isToday = today.getFullYear()===currentYear && today.getMonth()===currentMonth && today.getDate()===d;
+    const s = shifts[key];
+
+    const cell = document.createElement('div');
+    let cls = 'day-cell';
+    if (dow === 0) cls += ' sun';
+    if (dow === 6) cls += ' sat';
+    if (isToday)  cls += ' today';
+    if (memos[key]) cls += ' has-memo';
+    cell.className = cls;
+    cell.onclick = () => openDetail(key, d);
+
+    const numWrap = document.createElement('div');
+    numWrap.className = 'day-num-wrap';
+    numWrap.textContent = d;
+    cell.appendChild(numWrap);
+
+    if (s) {
+      const dotsRow = document.createElement('div');
+      dotsRow.className = 'dots-row';
+      if (s.sb) { const dot = document.createElement('div'); dot.className = 'event-dot sb'; dotsRow.appendChild(dot); }
+      if (s.be) { const dot = document.createElement('div'); dot.className = 'event-dot be'; dotsRow.appendChild(dot); }
+      if (s.pv && s.pv.length > 0) { const dot = document.createElement('div'); dot.className = 'event-dot pv'; dotsRow.appendChild(dot); }
+      if (dotsRow.children.length > 0) cell.appendChild(dotsRow);
+    }
+
+    grid.appendChild(cell);
+  }
+}
+
+function renderSummary() {
+  const prefix = `${currentYear}-${String(currentMonth+1).padStart(2,'0')}-`;
+  const stats = { sb: { days:0, hours:0 }, be: { days:0, hours:0 } };
+  for (const key in shifts) {
+    if (!key.startsWith(prefix)) continue;
+    const s = shifts[key];
+    if (s.sb) { stats.sb.days++; stats.sb.hours += calcHours('sb', s.sb.start, s.sb.end).work; }
+    if (s.be) { stats.be.days++; stats.be.hours += calcHours('be', s.be.start, s.be.end).work; }
+  }
+  let grand = 0;
+  for (const job of ['sb','be']) {
+    const j = JOBS[job]; const st = stats[job];
+    const base = Math.round(st.hours * j.rate);
+    const trans = st.days * j.transport;
+    const total = base + trans;
+    grand += total;
+    document.getElementById(`${job}Summary`).innerHTML = `
+      <div class="sum-title"><span class="sdot ${job}"></span>${j.name}</div>
+      <div class="sum-row"><span>勤務日数</span><span class="val">${st.days}日</span></div>
+      <div class="sum-row"><span>総時間</span><span class="val">${st.hours.toFixed(1)}h</span></div>
+      <div class="sum-row"><span>基本給</span><span class="val">¥${base.toLocaleString()}</span></div>
+      <div class="sum-row"><span>交通費</span><span class="val">¥${trans.toLocaleString()}</span></div>
+      <div class="sum-total"><span>小計</span><span class="val">¥${total.toLocaleString()}</span></div>
+    `;
+  }
+  document.getElementById('totalValue').textContent = `¥ ${grand.toLocaleString()}`;
+
+  const monthKey = `${currentYear}-${String(currentMonth+1).padStart(2,'0')}`;
+  const goal = GOALS[monthKey];
+  const goalEl = document.getElementById('goalSection');
+  if (goal) {
+    const pct = Math.min(100, Math.round(grand / goal * 100));
+    const reached = grand >= goal;
+    goalEl.innerHTML = `
+      <div class="goal-label">目標 ¥${goal.toLocaleString()}</div>
+      <div class="goal-bar-wrap"><div class="goal-bar-fill" style="width:${pct}%;background:${reached ? 'var(--green)' : '#6a9eff'}"></div></div>
+      <div class="goal-text" style="color:${reached ? 'var(--green)' : 'var(--muted)'}">${reached ? '✅ 達成！' : `あと ¥${(goal-grand).toLocaleString()}`}</div>
+    `;
+  } else {
+    goalEl.innerHTML = '';
+  }
+}
+
+function openDetail(key, d) {
+  selectedDate = key;
+  const dow = new Date(currentYear, currentMonth, d).getDay();
+  document.getElementById('sheetDate').textContent =
+    `${currentYear}年${MONTHS[currentMonth]}${d}日（${DOW[dow]}）`;
+  const s = shifts[key] || {};
+  const list = document.getElementById('eventList');
+  list.innerHTML = '';
+  if (s.sb) {
+    const h = calcHours('sb', s.sb.start, s.sb.end);
+    list.appendChild(makeEventItem('sb', '☕', 'スターバックス',
+      `${s.sb.start} 〜 ${s.sb.end}`,
+      `実働 ${h.work.toFixed(1)}h・休憩 ${h.brk === 0 ? 'なし' : h.brk + '分'}`));
+  }
+  if (s.be) {
+    const h = calcHours('be', s.be.start, s.be.end);
+    list.appendChild(makeEventItem('be', '🎤', 'ビッグエコー',
+      `${s.be.start} 〜 ${s.be.end}`,
+      `実働 ${h.work.toFixed(1)}h・休憩 ${h.brk === 0 ? 'なし' : h.brk + '分'}`));
+  }
+  if (s.pv) {
+    for (const ev of s.pv) {
+      list.appendChild(makeEventItem('pv', '🌸', ev.title || 'よてい', `${ev.start} 〜 ${ev.end}`, ''));
+    }
+  }
+  if (list.children.length === 0) {
+    list.innerHTML = '<div style="text-align:center;color:var(--muted);font-size:13px;padding:12px 0">予定なし</div>';
+  }
+  document.getElementById('detailOverlay').classList.add('open');
+
+  // Memo
+  memoEditing = false;
+  const memo = memos[key] || '';
+  const viewBox = document.getElementById('memoViewBox');
+  const editBox = document.getElementById('memoEditBox');
+  const viewText = document.getElementById('memoViewText');
+  document.getElementById('memoTextarea').value = memo;
+  if (memo) {
+    viewBox.style.display = 'block';
+    editBox.style.display = 'none';
+    viewText.className = 'memo-text';
+    viewText.textContent = memo;
+  } else {
+    viewBox.style.display = 'none';
+    editBox.style.display = 'none';
+  }
+}
+
+function makeEventItem(type, icon, name, time, detail) {
+  const item = document.createElement('div');
+  item.className = 'event-item';
+  item.innerHTML = `
+    <div class="event-icon ${type}">${icon}</div>
+    <div class="event-info">
+      <div class="event-name">${name}</div>
+      <div class="event-time">${time}</div>
+      ${detail ? `<div class="event-detail">${detail}</div>` : ''}
+    </div>
+  `;
+  return item;
+}
+
+function closeDetail() { document.getElementById('detailOverlay').classList.remove('open'); }
+
+function toggleMemo() {
+  const viewBox = document.getElementById('memoViewBox');
+  const editBox = document.getElementById('memoEditBox');
+  memoEditing = !memoEditing;
+  if (memoEditing) {
+    document.getElementById('memoTextarea').value = memos[selectedDate] || '';
+    viewBox.style.display = 'none';
+    editBox.style.display = 'block';
+    document.getElementById('memoTextarea').focus();
+  } else {
+    const memo = memos[selectedDate] || '';
+    editBox.style.display = 'none';
+    if (memo) { viewBox.style.display = 'block'; document.getElementById('memoViewText').textContent = memo; }
+    else viewBox.style.display = 'none';
+  }
+}
+
+function saveMemo() {
+  const text = document.getElementById('memoTextarea').value.trim();
+  if (text) {
+    memos[selectedDate] = text;
+  } else {
+    delete memos[selectedDate];
+  }
+  memoEditing = false;
+  const viewBox = document.getElementById('memoViewBox');
+  const editBox = document.getElementById('memoEditBox');
+  editBox.style.display = 'none';
+  if (text) {
+    viewBox.style.display = 'block';
+    document.getElementById('memoViewText').textContent = text;
+  } else {
+    viewBox.style.display = 'none';
+  }
+  renderCalendar();
+}
+
+function openEditModal() {
+  closeDetail();
+  const s = shifts[selectedDate] || {};
+  selectJob(s.be && !s.sb ? 'be' : 'sb');
+  document.getElementById('editModal').classList.add('open');
+}
+
+function closeEditModal() { document.getElementById('editModal').classList.remove('open'); }
+
+function selectJob(job) {
+  selectedJob = job;
+  ['sb','be','pv'].forEach(j => {
+    const cap = j.charAt(0).toUpperCase() + j.slice(1);
+    document.getElementById(`tab${cap}`).className = `job-tab ${j}` + (job === j ? ' active' : '');
+  });
+  document.getElementById('saveBtn').className = `btn btn-${job}`;
+  const isPv = job === 'pv';
+  document.getElementById('shiftSection').classList.toggle('hidden', isPv);
+  document.getElementById('pvSection').classList.toggle('hidden', !isPv);
+  if (!isPv) {
+    const s = (shifts[selectedDate] || {})[job];
+    document.getElementById('startTime').value = s ? s.start : '09:00';
+    document.getElementById('endTime').value   = s ? s.end   : '17:00';
+    document.getElementById('deleteBtn').classList.toggle('hidden', !s);
+    updatePreview();
+  } else {
+    document.getElementById('pvTitle').value = '';
+    document.getElementById('pvStart').value = '12:00';
+    document.getElementById('pvEnd').value   = '14:00';
+    document.getElementById('deleteBtn').classList.add('hidden');
+  }
+}
+
+function updatePreview() {
+  if (selectedJob === 'pv') return;
+  const start = document.getElementById('startTime').value;
+  const end   = document.getElementById('endTime').value;
+  if (!start || !end) return;
+  const h = calcHours(selectedJob, start, end);
+  document.getElementById('breakDisplay').textContent = h.brk === 0 ? 'なし' : `${h.brk}分`;
+  document.getElementById('hoursVal').textContent = `${h.work.toFixed(2)}h`;
+}
+
+function saveShift() {
+  if (!selectedDate) return;
+  if (!shifts[selectedDate]) shifts[selectedDate] = {};
+  if (selectedJob === 'pv') {
+    const title = document.getElementById('pvTitle').value.trim() || 'よてい';
+    const start = document.getElementById('pvStart').value;
+    const end   = document.getElementById('pvEnd').value;
+    if (!shifts[selectedDate].pv) shifts[selectedDate].pv = [];
+    shifts[selectedDate].pv.push({ title, start, end });
+  } else {
+    shifts[selectedDate][selectedJob] = {
+      start: document.getElementById('startTime').value,
+      end:   document.getElementById('endTime').value
+    };
+  }
+  closeEditModal();
+  render();
+}
+
+function deleteShift() {
+  if (!selectedDate || !shifts[selectedDate]) return;
+  delete shifts[selectedDate][selectedJob];
+  if (!shifts[selectedDate].sb && !shifts[selectedDate].be && !shifts[selectedDate].pv) delete shifts[selectedDate];
+  closeEditModal();
+  render();
+}
+
+document.getElementById('detailOverlay').onclick = e => { if (e.target === document.getElementById('detailOverlay')) closeDetail(); };
+document.getElementById('editModal').onclick = e => { if (e.target === document.getElementById('editModal')) closeEditModal(); };
+
+render();
+</script>
+</body>
+</html>
